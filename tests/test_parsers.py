@@ -266,6 +266,23 @@ class TestP_pdb(unittest.TestCase):
         a0 = stru[0]
         self.assertTrue(numpy.allclose(a0.xyz, [0.735, 2.219, 1.389]))
 
+    def test_rwStr_pdb_adjacent_coordinates(self):
+        """Check adjacent fixed-width ATOM and HETATM coordinates."""
+        coordinates = [
+            (1, -100, 2),
+            (1, 2, -100),
+            (-999.999, -999.999, -999.999),
+            (9999.999, 9999.999, 9999.999),
+        ]
+        for xyz in coordinates:
+            self.stru.add_new_atom("Ni", xyz=xyz)
+        s = self.stru.write_structure(self.format)
+        for record in ("ATOM", "HETATM"):
+            with self.subTest(record=record):
+                stru = Structure()
+                stru.read_structure(s.replace("ATOM  ", "%-6s" % record), self.format)
+                self.assertTrue(numpy.allclose(stru.xyz_cartn, coordinates, atol=5e-4, rtol=0))
+
     def test_rwStr_pdb_CdSe(self):
         """Check conversion to PDB file format."""
         stru = self.stru
