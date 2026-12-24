@@ -289,6 +289,62 @@ class TestP_pdb(unittest.TestCase):
                 stru.read_structure(s.replace("ATOM  ", "%-6s" % record), self.format)
                 self.assertTrue(numpy.allclose(stru.xyz_cartn, coordinates, atol=5e-4, rtol=0))
 
+    def test_read_pdb_non_orthogonal(self):
+        """Check reading of PDB coordinates in non-orthogonal cells."""
+        cases = [
+            # C1: hexagonal cell, atom in the ac plane, expect y = 0
+            ((4.76, 4.76, 12.99, 90, 90, 120), (1.457, 0.0, 3.248), (0.306, 0, 0.25)),
+            # C2: triclinic cell, expect the coordinates calculated with gemmi
+            ((7.1, 8.2, 9.3, 75, 98, 110), (-0.239, 2.168, 2.691), (0.1, 0.2, 0.3)),
+        ]
+        for cell, xyz_cartn, xyz in cases:
+            with self.subTest(cell=cell):
+                lines = [
+                    "CRYST1%9.3f%9.3f%9.3f%7.2f%7.2f%7.2f P 1" % cell,
+                    "ATOM      1  O   UNK A   1    %8.3f%8.3f%8.3f  1.00 20.00           O" % xyz_cartn,
+                ]
+                stru = Structure()
+                stru.read_structure("\n".join(lines), self.format)
+                self.assertTrue(numpy.allclose(stru[0].xyz, xyz, atol=2e-4, rtol=0))
+                self.assertTrue(numpy.allclose(stru[0].xyz_cartn, xyz_cartn, atol=1e-8, rtol=0))
+                self.assertEqual(stru.lattice.cell_parms(), cell)
+
+    def test_read_pdb_anisou_non_orthogonal(self):
+        """Check conversion of ANISOU to the lattice system."""
+        lines = [
+            "CRYST1    7.100    8.200    9.300  75.00  98.00 110.00 P 1",
+            "ATOM      1  O   UNK A   1      -0.239   2.168   2.691  1.00 20.00           O",
+            "ANISOU    1  O   UNK A   1      100    200    300     40    -30     20       O",
+        ]
+        self.stru.read_structure("\n".join(lines), self.format)
+        # expected values were calculated with gemmi
+        expected = [
+            [0.01355364, 0.010519, -0.00045759],
+            [0.010519, 0.01963098, -0.00486171],
+            [-0.00045759, -0.00486171, 0.03],
+        ]
+        self.assertTrue(numpy.allclose(self.stru[0].U, expected, atol=1e-7, rtol=0))
+
+    def test_rwStr_pdb_non_orthogonal(self):
+        """Check writing of PDB coordinates and ANISOU in a hexagonal
+        cell."""
+        stru = Structure(lattice=Lattice(4.76, 4.76, 12.99, 90, 90, 120))
+        U = numpy.array([[0.01, 0.005, 0], [0.005, 0.01, 0], [0, 0, 0.03]])
+        stru.add_new_atom("Al", xyz=[0, 0, 0.352], U=U)
+        stru.add_new_atom("O", xyz=[0.306, 0, 0.25], Uisoequiv=0.02)
+        s = stru.write_structure(self.format)
+        records = [line for line in s.split("\n") if line.startswith(("ATOM", "ANISOU"))]
+        # C1: anisotropic atom, expect ATOM and ANISOU with Cartesian U11 = U22, U12 = 0
+        # C2: isotropic atom, expect only ATOM, with the a vector along x
+        self.assertEqual([line.split()[0] for line in records], ["ATOM", "ANISOU", "ATOM"])
+        self.assertEqual([int(w) for w in records[1][28:70].split()], [100, 100, 300, 0, 0, 0])
+        self.assertEqual([float(w) for w in records[2][30:54].split()], [1.457, 0.0, 3.248])
+        # C3: the output read back, expect the original structure
+        stru2 = Structure()
+        stru2.read_structure(s, self.format)
+        self.assertTrue(numpy.allclose(stru2.xyz, stru.xyz, atol=2e-4, rtol=0))
+        self.assertTrue(numpy.allclose(stru2.U, stru.U, atol=1e-4, rtol=0))
+
     def test_rwStr_pdb_CdSe(self):
         """Check conversion to PDB file format."""
         stru = self.stru

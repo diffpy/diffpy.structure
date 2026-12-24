@@ -203,6 +203,9 @@ class P_pdb(StructureParser):
                     beta = float(line[40:47])
                     gamma = float(line[47:54])
                     stru.lattice.set_latt_parms(a, b, c, alpha, beta, gamma)
+                    # orientation to be used unless there are SCALE records
+                    baserot = numpy.linalg.solve(stru.lattice.stdbase, _get_pdb_base(stru.lattice))
+                    stru.lattice.set_latt_parms(baserot=baserot)
                     scale = numpy.transpose(stru.lattice.recbase)
                 elif record == "SCALE1":
                     sc = numpy.zeros((3, 3), dtype=float)
@@ -264,12 +267,11 @@ class P_pdb(StructureParser):
                 elif record == "ANISOU":
                     last_atom.anisotropy = True
                     Uij = [float(x) * 1.0e-4 for x in line[28:70].split()]
-                    Ua = last_atom.U
-                    for i in range(3):
-                        Ua[i, i] = Uij[i]
-                    Ua[0, 1] = Ua[1, 0] = Uij[3]
-                    Ua[0, 2] = Ua[2, 0] = Uij[4]
-                    Ua[1, 2] = Ua[2, 1] = Uij[5]
+                    U11, U22, U33, U12, U13, U23 = Uij
+                    Ucartn = numpy.array([[U11, U12, U13], [U12, U22, U23], [U13, U23, U33]])
+                    # ANISOU is in the same Cartesian system as the coordinates
+                    rnb = stru.lattice.recnormbase
+                    last_atom.U = numpy.dot(rnb.T, numpy.dot(Ucartn, rnb))
                 elif record == "SIGUIJ":
                     sigUij = [float(x) * 1.0e-4 for x in line[28:70].split()]
                     for i in range(3):
@@ -346,7 +348,8 @@ class P_pdb(StructureParser):
         lines = []
         a = stru[idx]
         ad = a.__dict__
-        rc = a.xyz_cartn
+        pdbbase = _get_pdb_base(stru.lattice)
+        rc = numpy.dot(a.xyz, pdbbase)
         B = a.Bisoequiv
         atomline = (
             "ATOM  "  # 1-6
@@ -381,19 +384,21 @@ class P_pdb(StructureParser):
             "charge": "",
         }
         lines.append(atomline)
-        isotropic = numpy.all(a.U == a.U[0, 0] * numpy.identity(3))
-        if not isotropic:
+        if stru.lattice.isanisotropic(a.U):
+            lat = stru.lattice
+            normbase = pdbbase * [[lat.ar], [lat.br], [lat.cr]]
+            Ucartn = numpy.dot(normbase.T, numpy.dot(a.U, normbase))
             mid = " %7i%7i%7i%7i%7i%7i  " % tuple(
                 numpy.around(
                     1e4
                     * numpy.array(
                         [
-                            a.U[0, 0],
-                            a.U[1, 1],
-                            a.U[2, 2],
-                            a.U[0, 1],
-                            a.U[0, 2],
-                            a.U[1, 2],
+                            Ucartn[0, 0],
+                            Ucartn[1, 1],
+                            Ucartn[2, 2],
+                            Ucartn[0, 1],
+                            Ucartn[0, 2],
+                            Ucartn[1, 2],
                         ]
                     )
                 )
@@ -520,3 +525,27 @@ def get_parser():
         Instance of `P_pdb`.
     """
     return P_pdb()
+
+
+# Local Helpers --------------------------------------------------------------
+
+
+def _get_pdb_base(lattice):
+    """Return base vectors of `lattice` in the default PDB orientation.
+
+    The PDB format has the *a* vector along *x* and *b* in the *xy*
+    plane, while `Lattice` by default has *c* along *z*.  The two are
+    different unless all cell angles are 90 degrees.
+
+    Parameters
+    ----------
+    lattice : Lattice
+        The lattice to be oriented.
+
+    Returns
+    -------
+    numpy.ndarray
+        The 3x3 matrix of row base vectors in Cartesian coordinates.
+    """
+    # the lower triangular matrix L that satisfies L @ L.T == metrics
+    return numpy.linalg.cholesky(lattice.metrics)
