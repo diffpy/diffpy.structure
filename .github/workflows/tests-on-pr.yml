@@ -4,9 +4,13 @@ on:
   pull_request:
   workflow_dispatch:
 
+# The tests only read the repository.
+permissions:
+  contents: read
+
 jobs:
   tests-on-pr:
-    uses: scikit-package/release-scripts/.github/workflows/_tests-on-pr.yml@v0
+    uses: scikit-package/release-scripts/.github/workflows/_tests-on-pr.yml@0.2.0
     with:
       project: diffpy.structure
       c_extension: false

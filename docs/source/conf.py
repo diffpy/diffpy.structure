@@ -24,15 +24,13 @@ try:
 except Exception:
     fullversion = "No version found. The correct version will appear in the released version."  # noqa: E501
 autodoc_mock_imports = ["diffpy.utils"]
+
 # If extensions (or modules to document with autodoc) are in another directory,
 # add these directories to sys.path here. If the directory is relative to the
 # documentation root, use Path().resolve() to make it absolute, like shown here.  # noqa: E501
 # sys.path.insert(0, str(Path(".").resolve()))
 sys.path.insert(0, str(Path("../..").resolve()))
 sys.path.insert(0, str(Path("../../src").resolve()))
-
-# abbreviations
-ab_authors = "Chris Farrow, Pavol Juhas, Simon Billinge, Billinge Group members"
 
 # -- General configuration ------------------------------------------------
 
@@ -69,7 +67,10 @@ master_doc = "index"
 
 # General information about the project.
 project = "diffpy.structure"
-copyright = "%Y, The Trustees of Columbia University in the City of New York"
+ab_authors, copyright = (
+    "Chris Farrow, Pavol Juhas, Simon Billinge, Billinge Group members, and contributors to the diffpy.structure project",
+    "%Y, The Trustees of Columbia University in the City of New York and The Contributors to the diffpy.structure project",
+)
 
 # The version info for the project you're documenting, acts as replacement for
 # |version| and |release|, also used in various other places throughout the
