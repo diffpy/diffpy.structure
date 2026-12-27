@@ -28,7 +28,7 @@ jobs:
   # Choose this for open-source packages distributed via PyPI and/or
   # conda-forge where broad public availability is the goal.
   build-release:
-    uses: scikit-package/release-scripts/.github/workflows/_build-wheel-release-upload.yml@0.2.0
+    uses: scikit-package/release-scripts/.github/workflows/_build-wheel-release-upload.yml@0.2.1
     with:
       project: diffpy.structure
       c_extension: false
@@ -49,7 +49,7 @@ jobs:
   #
   # To use: comment out Option 1 above and uncomment the lines below.
   # build-release-no-pypi:
-  #   uses: scikit-package/release-scripts/.github/workflows/_build-release-github-no-pypi.yml@0.2.0
+  #   uses: scikit-package/release-scripts/.github/workflows/_build-release-github-no-pypi.yml@0.2.1
   #   with:
   #     project: diffpy.structure
   #     c_extension: false
@@ -72,7 +72,7 @@ jobs:
   #
   # To use: comment out Option 1 above and uncomment the lines below.
   # build-release-private:
-  #   uses: scikit-package/release-scripts/.github/workflows/_build-release-github-private-pure.yml@0.2.0
+  #   uses: scikit-package/release-scripts/.github/workflows/_build-release-github-private-pure.yml@0.2.1
   #   with:
   #     project: diffpy.structure
   #     maintainer_github_username: sbillinge

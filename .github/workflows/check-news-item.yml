@@ -12,6 +12,6 @@ permissions:
 
 jobs:
   check-news-item:
-    uses: scikit-package/release-scripts/.github/workflows/_check-news-item.yml@0.2.0
+    uses: scikit-package/release-scripts/.github/workflows/_check-news-item.yml@0.2.1
     with:
       project: diffpy.structure

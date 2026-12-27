@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   matrix-coverage:
-    uses: scikit-package/release-scripts/.github/workflows/_matrix-and-codecov-on-merge-to-main.yml@0.2.0
+    uses: scikit-package/release-scripts/.github/workflows/_matrix-and-codecov-on-merge-to-main.yml@0.2.1
     with:
       project: diffpy.structure
       c_extension: false
