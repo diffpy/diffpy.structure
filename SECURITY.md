@@ -2,30 +2,25 @@
 
 ## Reporting a vulnerability
 
-Please do not report security vulnerabilities in public GitHub issues,
-discussions or pull requests.
+Please keep vulnerability details out of public issues, discussions, and
+pull requests.
 
-Instead, report them privately using GitHub's private vulnerability
-reporting:
+1. [Report a vulnerability privately on GitHub](https://github.com/diffpy/diffpy.structure/security/advisories/new).
+   You can also select **Report a vulnerability** on the repository's
+   **Security** tab.
+2. Describe the problem, which versions are affected, and how to reproduce
+   it. Include a small example if possible.
 
-1. Go to <https://github.com/diffpy/diffpy.structure/security/advisories/new>
-   (or open the **Security** tab of the repository and click
-   **Report a vulnerability**).
-2. Describe the problem, the versions affected, and the steps needed to
-   reproduce it. A small example file or script is very helpful.
-
-The report is visible only to you and the maintainers. If you cannot use
-GitHub's private reporting, email the maintainer, Simon Billinge
-(sbillinge@ucsb.edu), and ask for a private channel before sending any
-details.
+If the form is unavailable, contact Simon Billinge <sbillinge@ucsb.edu>
+and ask for a private channel before sharing any details.
 
 ## What to expect
 
-We will acknowledge the report, investigate it, and keep you informed in
-the private advisory. Once a fix is released we will publish the advisory
-and credit you, unless you prefer to remain anonymous.
+We will acknowledge your report and keep you informed as we investigate.
+Once we release a fix, we will publish an advisory and credit you unless
+you prefer to remain anonymous.
 
 ## Supported versions
 
-Security fixes are made to the latest release of `diffpy.structure`.
-Please upgrade to the latest release before reporting a problem.
+We provide security fixes for the latest release of `diffpy.structure`.
+Please check whether the problem occurs in the latest release.

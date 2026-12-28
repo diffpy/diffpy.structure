@@ -1,12 +1,17 @@
 name: Check for News
 
 on:
-  pull_request_target:
+  pull_request:
     branches:
-      - main
+      - main # GitHub does not evaluate expressions in trigger filters; edit this value if your base branch is not main
+
+# The check only reads the list of files in the PR.
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   check-news-item:
-    uses: scikit-package/release-scripts/.github/workflows/_check-news-item.yml@v0
+    uses: scikit-package/release-scripts/.github/workflows/_check-news-item.yml@0.2.1
     with:
       project: diffpy.structure

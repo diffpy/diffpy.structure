@@ -1,26 +1,26 @@
 [build-system]
-requires = ["setuptools>=62.0", "setuptools-git-versioning>=2.0"]
+requires = ["setuptools>=77.0", "setuptools-git-versioning>=2.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "diffpy.structure"
 dynamic=['version', 'dependencies']
 authors = [
-  {name='Simon Billinge', email='sbillinge@ucsb.edu'},
+  {name="Simon Billinge", email="sbillinge@ucsb.edu"},
 ]
 maintainers = [
-  {name='Simon Billinge', email='sbillinge@ucsb.edu'},
+  {name="Simon Billinge", email="sbillinge@ucsb.edu"},
 ]
 description = "Crystal structure container and parsers for structure formats."
 keywords = ['diffpy', 'crystal structure data storage', 'CIF', 'PDB']
 readme = "README.rst"
 requires-python = ">=3.12, <3.15"
+license-files = ["LICENSE.rst", "LICENSE-DANSE.rst", "LICENSE-pymmlib.rst"]
 classifiers = [
         'Development Status :: 5 - Production/Stable',
         'Environment :: Console',
         'Intended Audience :: Developers',
         'Intended Audience :: Science/Research',
-        'License :: OSI Approved :: BSD License',
         'Operating System :: MacOS :: MacOS X',
         'Operating System :: Microsoft :: Windows',
         'Operating System :: POSIX',
@@ -49,14 +49,14 @@ exclude = []  # exclude packages matching these glob patterns (empty by default)
 namespaces = false  # to disable scanning PEP 420 namespaces (true by default)
 
 [project.scripts]
-diffpy-structure = "diffpy.structure.app:main"
+diffpy-structure = "diffpy.structure.structure_app:main"
 
 [tool.setuptools.dynamic]
 dependencies = {file = ["requirements/pip.txt"]}
 
 [tool.codespell]
-exclude-file = ".codespell/ignore_lines.txt"
-ignore-words = ".codespell/ignore_words.txt"
+exclude-file = ".codespell/ignore-lines.txt"
+ignore-words = ".codespell/ignore-words.txt"
 skip = "*.cif,*.dat"
 
 [tool.docformatter]
