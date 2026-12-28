@@ -300,7 +300,9 @@ class P_pdb(StructureParser):
                 "The PDB data have a non-orthogonal cell, but no SCALE records. "
                 "The coordinates are read in the default PDB orientation, with a "
                 "along x and b in the xy plane. They are wrong if the file was "
-                "written by diffpy.structure 3.5.1 or earlier.",
+                "written by diffpy.structure 3.5.1 or earlier.  In that case read "
+                "the file with that version, save it in another format and write "
+                "it again with the current version of diffpy.structure.",
                 stacklevel=2,
             )
         return stru
@@ -366,7 +368,7 @@ class P_pdb(StructureParser):
         -------
         list of str
             The three `SCALE` lines or an empty list if there is no
-            `CRYST1` record.
+            `CRYST1` record or if the cell is orthogonal.
         """
         lines = []
         cryst1 = self.cryst1_lines(stru)
@@ -374,6 +376,9 @@ class P_pdb(StructureParser):
             # use the rounded cell so that SCALE is consistent with CRYST1
             fields = [cryst1[0][i:j] for i, j in ((6, 15), (15, 24), (24, 33), (33, 40), (40, 47), (47, 54))]
             lattice = Lattice(*[float(x) for x in fields])
+            # orthogonal cells have the same orientation without SCALE
+            if lattice.alpha == lattice.beta == lattice.gamma == 90:
+                return lines
             scale = numpy.linalg.inv(_get_pdb_base(lattice)).T
             # adding zero turns negative zeros to positive
             for i, row in enumerate(numpy.around(scale, 6) + 0.0):

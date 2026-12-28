@@ -410,9 +410,11 @@ class TestP_pdb(unittest.TestCase):
             # C2: large cell where the digits of SCALE do not give the exact cell parameters,
             #     expect that the cell parameters are read from CRYST1
             (
-                (333.4, 410.7, 512.9, 90, 90, 90),
-                [[0.002999, 0, 0], [0, 0.002435, 0], [0, 0, 0.00195]],
+                (333.4, 410.7, 512.9, 90, 100, 90),
+                [[0.002999, 0, 0.000529], [0, 0.002435, 0], [0, 0, 0.00198]],
             ),
+            # C3: orthogonal cell, expect no SCALE records
+            ((333.4, 410.7, 512.9, 90, 90, 90), []),
         ]
         for cell, scale in cases:
             with self.subTest(cell=cell):
@@ -420,10 +422,10 @@ class TestP_pdb(unittest.TestCase):
                 stru.add_new_atom("O", xyz=[0.1, 0.2, 0.3])
                 s = stru.write_structure(self.format)
                 lines = [line for line in s.split("\n") if line.startswith("SCALE")]
-                self.assertEqual([line[:6] for line in lines], ["SCALE1", "SCALE2", "SCALE3"])
-                self.assertEqual([len(line) for line in lines], [80, 80, 80])
+                self.assertEqual([line[:6] for line in lines], ["SCALE1", "SCALE2", "SCALE3"][: len(scale)])
+                self.assertEqual([len(line) for line in lines], [80] * len(scale))
                 self.assertEqual([[float(w) for w in line[10:40].split()] for line in lines], scale)
-                self.assertEqual([float(line[45:55]) for line in lines], [0, 0, 0])
+                self.assertEqual([float(line[45:55]) for line in lines], [0] * len(scale))
                 stru2 = Structure()
                 stru2.read_structure(s, self.format)
                 self.assertTrue(numpy.allclose(stru2.lattice.cell_parms(), cell, atol=1e-8, rtol=0))

@@ -1,11 +1,11 @@
 **Added:**
 
-* Write ``SCALE1``, ``SCALE2`` and ``SCALE3`` records to PDB files, so that the orientation of the cell is unambiguous.
+* Write ``SCALE1``, ``SCALE2`` and ``SCALE3`` records to PDB files of non-orthogonal cells, so that the orientation of the cell is unambiguous.
 * Warn when a PDB file with a non-orthogonal cell has no ``SCALE`` records.
 
 **Changed:**
 
-* PDB files with a non-orthogonal cell and no ``SCALE`` records are now read in the standard PDB orientation. Files written by diffpy.structure 3.5.1 or earlier for such cells use a different orientation and are therefore read differently than before. To convert them, read them with the earlier version and save them in another format.
+* PDB files with a non-orthogonal cell and no ``SCALE`` records are now read in the standard PDB orientation. Files written by diffpy.structure 3.5.1 or earlier for such cells use a different orientation and are therefore read differently than before. To convert them, read them with the earlier version and save them in another format. diffpy.structure 3.5.1 and earlier also misread the ``ANISOU`` records of non-orthogonal cells, even if there are ``SCALE`` records.
 
 **Deprecated:**
 
