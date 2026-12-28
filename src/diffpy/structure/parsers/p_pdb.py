@@ -177,7 +177,6 @@ class P_pdb(StructureParser):
         """
         try:
             stru = Structure()
-            scale = numpy.identity(3, dtype=float)
             scaleU = numpy.zeros(3, dtype=float)
             has_scale = False
             p_nl = 0
@@ -208,7 +207,6 @@ class P_pdb(StructureParser):
                     # orientation to be used unless there are SCALE records
                     baserot = numpy.linalg.solve(stru.lattice.stdbase, _get_pdb_base(stru.lattice))
                     stru.lattice.set_latt_parms(baserot=baserot)
-                    scale = numpy.transpose(stru.lattice.recbase)
                 elif record == "SCALE1":
                     sc = numpy.zeros((3, 3), dtype=float)
                     sc[0, :] = [float(x) for x in line[10:40].split()]
@@ -257,7 +255,7 @@ class P_pdb(StructureParser):
                     last_atom.Uisoequiv = uiso
                 elif record == "SIGATM":
                     sigrc = [float(x) for x in line[30:54].split()]
-                    sigxyz = numpy.dot(scale, sigrc)
+                    sigxyz = _get_fractional_sigmas(sigrc, stru.lattice)
                     try:
                         sigo = float(line[54:60])
                     except ValueError:
@@ -459,7 +457,9 @@ class P_pdb(StructureParser):
         d_sigxyz = numpy.zeros(3, dtype=float)
         d_sigo = 0.0
         d_sigU = numpy.zeros((3, 3), dtype=float)
-        sigxyz = ad.get("sigxyz", d_sigxyz)
+        # SIGATM has Cartesian standard deviations, but sigxyz is fractional.
+        # Variances of independent coordinates add up.
+        sigxyz = numpy.sqrt(numpy.dot(numpy.square(ad.get("sigxyz", d_sigxyz)), pdbbase**2))
         sigo = [ad.get("sigo", d_sigo)]
         sigU = ad.get("sigU", d_sigU)
         sigB = [8 * pi**2 * numpy.average([sigU[i, i] for i in range(3)])]
@@ -600,6 +600,34 @@ def _get_pdb_base(lattice):
     """
     # the lower triangular matrix L that satisfies L @ L.T == metrics
     return numpy.linalg.cholesky(lattice.metrics)
+
+
+def _get_fractional_sigmas(sigrc, lattice):
+    """Convert standard deviations of Cartesian coordinates to fractional
+    coordinates.
+
+    This is the inverse of the conversion used on writing, which assumes
+    that errors of the fractional coordinates are independent.
+
+    Parameters
+    ----------
+    sigrc : list of float
+        The standard deviations of the Cartesian coordinates.
+    lattice : Lattice
+        The lattice with the orientation of the Cartesian system.
+
+    Returns
+    -------
+    numpy.ndarray
+        The standard deviations of the fractional coordinates.
+    """
+    variances = numpy.square(sigrc)
+    # in the PDB orientation the base is triangular and can be inverted
+    if numpy.allclose(lattice.base, numpy.tril(lattice.base)):
+        rv = numpy.linalg.solve((lattice.base**2).T, variances)
+        # rounding in the file can make small variances negative
+        return numpy.sqrt(numpy.clip(rv, 0, None))
+    return numpy.sqrt(numpy.dot(variances, lattice.recbase**2))
 
 
 def _has_default_pdb_orientation(lattice):
