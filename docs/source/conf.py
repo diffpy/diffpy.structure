@@ -69,7 +69,7 @@ master_doc = "index"
 project = "diffpy.structure"
 ab_authors, copyright = (
     "Chris Farrow, Pavol Juhas, Simon Billinge, Billinge Group members, and contributors to the diffpy.structure project",
-    "%Y, The Trustees of Columbia University in the City of New York and The Contributors to the diffpy.structure project",
+    "2024-2025, The Trustees of Columbia University in the City of New York; 2026-present, The Contributors to the diffpy.structure project",
 )
 
 # The version info for the project you're documenting, acts as replacement for

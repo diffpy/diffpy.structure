@@ -10,7 +10,7 @@ Simon J.L. Billinge
 Maintainers
 -----------
 
-Simon Billinge(sbillinge@ucsb.edu) and Sangjoon Bob Lee(sl5400@columbia.edu)
+Simon Billinge(sbillinge@ucsb.edu)
 
 Contributors
 ------------

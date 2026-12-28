@@ -1,7 +1,7 @@
 {
   "_skpkg_schema_version": "0.0.1",
-  "authors": "Simon Billinge, sbillinge@ucsb.edu; Sangjoon Bob Lee, sl5400@columbia.edu",
-  "maintainers": "Simon Billinge, sbillinge@ucsb.edu; Sangjoon Bob Lee, sl5400@columbia.edu",
+  "authors": "Simon Billinge, sbillinge@ucsb.edu",
+  "maintainers": "Simon Billinge, sbillinge@ucsb.edu",
   "authorized_maintainer_github_username": "sbillinge",
   "security_contact": "Simon Billinge, sbillinge@ucsb.edu",
   "contributors": "Chris Farrow, Pavol Juhas, Simon Billinge, Billinge Group members, and contributors to the diffpy.structure project",
