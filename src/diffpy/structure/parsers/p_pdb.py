@@ -22,11 +22,12 @@ References:
 """
 
 import sys
+import warnings
 
 import numpy
 from numpy import pi
 
-from diffpy.structure import Structure
+from diffpy.structure import Lattice, Structure
 from diffpy.structure.parsers import StructureParser
 from diffpy.structure.structureerrors import StructureFormatError
 from diffpy.utils._deprecator import build_deprecation_message, deprecated
@@ -178,6 +179,7 @@ class P_pdb(StructureParser):
             stru = Structure()
             scale = numpy.identity(3, dtype=float)
             scaleU = numpy.zeros(3, dtype=float)
+            has_scale = False
             p_nl = 0
             for line in lines:
                 p_nl += 1
@@ -217,14 +219,18 @@ class P_pdb(StructureParser):
                 elif record == "SCALE3":
                     sc[2, :] = [float(x) for x in line[10:40].split()]
                     scaleU[2] = float(line[45:55])
-                    base = numpy.transpose(numpy.linalg.inv(sc))
-                    abcABGcryst = numpy.array(stru.lattice.cell_parms())
-                    stru.lattice.set_new_latt_base_vec(base)
-                    abcABGscale = numpy.array(stru.lattice.cell_parms())
-                    reldiff = numpy.fabs(1.0 - abcABGscale / abcABGcryst)
-                    if not numpy.all(reldiff < 1.0e-4):
-                        emsg = "%d: " % p_nl + "SCALE and CRYST1 are not consistent."
-                        raise StructureFormatError(emsg)
+                    has_scale = True
+                    # keep the CRYST1 lattice if SCALE only repeats its default
+                    # orientation, because SCALE is less precise for large cells
+                    if not numpy.allclose(sc, stru.lattice.recbase.T, atol=1e-6, rtol=0):
+                        base = numpy.transpose(numpy.linalg.inv(sc))
+                        abcABGcryst = numpy.array(stru.lattice.cell_parms())
+                        stru.lattice.set_new_latt_base_vec(base)
+                        abcABGscale = numpy.array(stru.lattice.cell_parms())
+                        reldiff = numpy.fabs(1.0 - abcABGscale / abcABGcryst)
+                        if not numpy.all(reldiff < 1.0e-4):
+                            emsg = "%d: " % p_nl + "SCALE and CRYST1 are not consistent."
+                            raise StructureFormatError(emsg)
                     if numpy.any(scaleU != 0.0):
                         emsg = "Origin offset not yet implemented."
                         raise NotImplementedError(emsg)
@@ -289,6 +295,14 @@ class P_pdb(StructureParser):
             exc_type, exc_value, exc_traceback = sys.exc_info()
             e = StructureFormatError(emsg)
             raise e.with_traceback(exc_traceback)
+        if len(stru) and not has_scale and not _has_default_pdb_orientation(stru.lattice):
+            warnings.warn(
+                "The PDB data have a non-orthogonal cell, but no SCALE records. "
+                "The coordinates are read in the default PDB orientation, with a "
+                "along x and b in the xy plane. They are wrong if the file was "
+                "written by diffpy.structure 3.5.1 or earlier.",
+                stacklevel=2,
+            )
         return stru
 
     @deprecated(titleLines_deprecation_msg)
@@ -334,6 +348,37 @@ class P_pdb(StructureParser):
         if latpar != (1.0, 1.0, 1.0, 90.0, 90.0, 90.0):
             line = "CRYST1%9.3f%9.3f%9.3f%7.2f%7.2f%7.2f" % latpar
             lines.append("%-80s" % line)
+        return lines
+
+    def scale_lines(self, stru):
+        """Build lines corresponding to `SCALE1`, `SCALE2` and `SCALE3`
+        records.
+
+        The records define the orientation of the cell that is used for the
+        coordinates in `ATOM` and `ANISOU` records.
+
+        Parameters
+        ----------
+        stru : Structure
+            Structure to be converted.
+
+        Returns
+        -------
+        list of str
+            The three `SCALE` lines or an empty list if there is no
+            `CRYST1` record.
+        """
+        lines = []
+        cryst1 = self.cryst1_lines(stru)
+        if cryst1:
+            # use the rounded cell so that SCALE is consistent with CRYST1
+            fields = [cryst1[0][i:j] for i, j in ((6, 15), (15, 24), (24, 33), (33, 40), (40, 47), (47, 54))]
+            lattice = Lattice(*[float(x) for x in fields])
+            scale = numpy.linalg.inv(_get_pdb_base(lattice)).T
+            # adding zero turns negative zeros to positive
+            for i, row in enumerate(numpy.around(scale, 6) + 0.0):
+                line = "SCALE%i    %10.6f%10.6f%10.6f     %10.5f" % (i + 1, *row, 0.0)
+                lines.append("%-80s" % line)
         return lines
 
     @deprecated(atomLines_deprecation_msg)
@@ -468,6 +513,7 @@ class P_pdb(StructureParser):
         lines = []
         lines.extend(self.title_lines(stru))
         lines.extend(self.cryst1_lines(stru))
+        lines.extend(self.scale_lines(stru))
         for idx in range(len(stru)):
             lines.extend(self.atom_lines(stru, idx))
         line = (
@@ -549,3 +595,20 @@ def _get_pdb_base(lattice):
     """
     # the lower triangular matrix L that satisfies L @ L.T == metrics
     return numpy.linalg.cholesky(lattice.metrics)
+
+
+def _has_default_pdb_orientation(lattice):
+    """Return True if the default orientation of `Lattice` is the same
+    as in the PDB format.
+
+    Parameters
+    ----------
+    lattice : Lattice
+        The lattice to be checked.
+
+    Returns
+    -------
+    bool
+        True for orthogonal cells, False otherwise.
+    """
+    return numpy.allclose(lattice.stdbase, _get_pdb_base(lattice))

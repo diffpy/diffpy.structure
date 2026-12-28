@@ -18,6 +18,7 @@ import os
 import re
 import tempfile
 import unittest
+import warnings
 
 import numpy
 import pytest
@@ -344,6 +345,111 @@ class TestP_pdb(unittest.TestCase):
         stru2.read_structure(s, self.format)
         self.assertTrue(numpy.allclose(stru2.xyz, stru.xyz, atol=2e-4, rtol=0))
         self.assertTrue(numpy.allclose(stru2.U, stru.U, atol=1e-4, rtol=0))
+
+    def test_read_pdb_scale_anisou(self):
+        """Check reading of ANISOU in the orientation defined by
+        SCALE."""
+        # the triclinic cell from test_read_pdb_anisou_non_orthogonal
+        cryst1 = "CRYST1    7.100    8.200    9.300  75.00  98.00 110.00 P 1"
+        # C1: SCALE for the default PDB orientation
+        # C2: SCALE, coordinates and ANISOU rotated by 90 degrees about z,
+        #     expect the same fractional coordinates and the same U
+        cases = [
+            [
+                "SCALE1      0.140845  0.051263  0.008377        0.00000",
+                "SCALE2      0.000000  0.129778 -0.030247        0.00000",
+                "SCALE3      0.000000  0.000000  0.111494        0.00000",
+                "ATOM      1  O   UNK A   1      -0.239   2.168   2.691  1.00 20.00           O",
+                "ANISOU    1  O   UNK A   1      100    200    300     40    -30     20       O",
+            ],
+            [
+                "SCALE1     -0.051263  0.140845  0.008377        0.00000",
+                "SCALE2     -0.129778  0.000000 -0.030247        0.00000",
+                "SCALE3      0.000000  0.000000  0.111494        0.00000",
+                "ATOM      1  O   UNK A   1      -2.168  -0.239   2.691  1.00 20.00           O",
+                "ANISOU    1  O   UNK A   1      200    100    300    -40    -20    -30       O",
+            ],
+        ]
+        expected = [
+            [0.01355364, 0.010519, -0.00045759],
+            [0.010519, 0.01963098, -0.00486171],
+            [-0.00045759, -0.00486171, 0.03],
+        ]
+        for lines in cases:
+            with self.subTest(scale1=lines[0]):
+                stru = Structure()
+                stru.read_structure("\n".join([cryst1] + lines), self.format)
+                self.assertTrue(numpy.allclose(stru[0].xyz, [0.1, 0.2, 0.3], atol=2e-4, rtol=0))
+                self.assertTrue(numpy.allclose(stru[0].U, expected, atol=1e-6, rtol=0))
+
+    def test_read_pdb_warning(self):
+        """Check the warning about a missing SCALE."""
+        atom = "ATOM      1  O   UNK A   1       1.457   0.000   3.248  1.00 20.00           O"
+        hexagonal = "CRYST1    4.760    4.760   12.990  90.00  90.00 120.00 P 1"
+        orthorhombic = "CRYST1    4.760    5.760   12.990  90.00  90.00  90.00 P 1"
+        # C1: non-orthogonal cell without SCALE, expect a warning
+        with pytest.warns(UserWarning, match="no SCALE records"):
+            Structure().read_structure("\n".join([hexagonal, atom]), self.format)
+        # C2: orthogonal cell without SCALE, expect no warning
+        # C3: non-orthogonal cell with SCALE as written by diffpy.structure, expect no warning
+        stru = Structure(lattice=Lattice(4.76, 4.76, 12.99, 90, 90, 120))
+        stru.add_new_atom("O", xyz=[0.306, 0, 0.25])
+        for s in ("\n".join([orthorhombic, atom]), stru.write_structure(self.format)):
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                Structure().read_structure(s, self.format)
+
+    def test_write_pdb_scale(self):
+        """Check writing of SCALE records and reading them back."""
+        cases = [
+            # C1: hexagonal cell, expect 1/a, 1/(a sqrt(3)), 1/(b sin(gamma)) and 1/c
+            (
+                (4.76, 4.76, 12.99, 90, 90, 120),
+                [[0.210084, 0.121292, 0], [0, 0.242584, 0], [0, 0, 0.076982]],
+            ),
+            # C2: large cell where the digits of SCALE do not give the exact cell parameters,
+            #     expect that the cell parameters are read from CRYST1
+            (
+                (333.4, 410.7, 512.9, 90, 90, 90),
+                [[0.002999, 0, 0], [0, 0.002435, 0], [0, 0, 0.00195]],
+            ),
+        ]
+        for cell, scale in cases:
+            with self.subTest(cell=cell):
+                stru = Structure(lattice=Lattice(*cell))
+                stru.add_new_atom("O", xyz=[0.1, 0.2, 0.3])
+                s = stru.write_structure(self.format)
+                lines = [line for line in s.split("\n") if line.startswith("SCALE")]
+                self.assertEqual([line[:6] for line in lines], ["SCALE1", "SCALE2", "SCALE3"])
+                self.assertEqual([len(line) for line in lines], [80, 80, 80])
+                self.assertEqual([[float(w) for w in line[10:40].split()] for line in lines], scale)
+                self.assertEqual([float(line[45:55]) for line in lines], [0, 0, 0])
+                stru2 = Structure()
+                stru2.read_structure(s, self.format)
+                self.assertTrue(numpy.allclose(stru2.lattice.cell_parms(), cell, atol=1e-8, rtol=0))
+                self.assertTrue(numpy.allclose(stru2.xyz, stru.xyz, atol=2e-4, rtol=0))
+
+    def test_write_pdb_baserot(self):
+        """Check writing from a lattice with a custom baserot."""
+        cell = (7.1, 8.2, 9.3, 75, 98, 110)
+        # rotation by 90 degrees about x followed by 30 degrees about z
+        c, s = numpy.sqrt(0.75), 0.5
+        baserot = numpy.dot([[1, 0, 0], [0, 0, 1], [0, -1, 0]], [[c, s, 0], [-s, c, 0], [0, 0, 1]])
+        U = [[0.01, 0.002, 0.001], [0.002, 0.02, -0.003], [0.001, -0.003, 0.03]]
+        outputs = []
+        for lattice in (Lattice(*cell), Lattice(*cell, baserot=baserot)):
+            stru = Structure(lattice=lattice)
+            stru.add_new_atom("O", xyz=[0.1, 0.2, 0.3], U=U)
+            outputs.append(stru.write_structure(self.format))
+        # C1: expect the same file, in the default PDB orientation, for any baserot
+        self.assertEqual(outputs[0], outputs[1])
+        atom = [line for line in outputs[1].split("\n") if line.startswith("ATOM")][0]
+        self.assertEqual([float(w) for w in atom[30:54].split()], [-0.239, 2.168, 2.691])
+        # C2: the output read back, expect the original structure
+        stru2 = Structure()
+        stru2.read_structure(outputs[1], self.format)
+        self.assertTrue(numpy.allclose(stru2[0].xyz, [0.1, 0.2, 0.3], atol=2e-4, rtol=0))
+        self.assertTrue(numpy.allclose(stru2[0].U, U, atol=1e-4, rtol=0))
 
     def test_rwStr_pdb_CdSe(self):
         """Check conversion to PDB file format."""
