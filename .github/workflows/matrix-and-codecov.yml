@@ -10,9 +10,13 @@ on:
       - published
   workflow_dispatch:
 
+# The tests only read the repository.
+permissions:
+  contents: read
+
 jobs:
   matrix-coverage:
-    uses: scikit-package/release-scripts/.github/workflows/_matrix-and-codecov-on-merge-to-main.yml@v0
+    uses: scikit-package/release-scripts/.github/workflows/_matrix-and-codecov-on-merge-to-main.yml@0.2.1
     with:
       project: diffpy.structure
       c_extension: false
