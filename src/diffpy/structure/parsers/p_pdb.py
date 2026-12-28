@@ -603,8 +603,8 @@ def _get_pdb_base(lattice):
 
 
 def _get_fractional_sigmas(sigrc, lattice):
-    """Convert standard deviations of Cartesian coordinates to fractional
-    coordinates.
+    """Convert standard deviations of Cartesian coordinates to
+    fractional coordinates.
 
     This is the inverse of the conversion used on writing, which assumes
     that errors of the fractional coordinates are independent.
