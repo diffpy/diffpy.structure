@@ -453,6 +453,28 @@ class TestP_pdb(unittest.TestCase):
         self.assertTrue(numpy.allclose(stru2[0].xyz, [0.1, 0.2, 0.3], atol=2e-4, rtol=0))
         self.assertTrue(numpy.allclose(stru2[0].U, U, atol=1e-4, rtol=0))
 
+    def test_rwStr_pdb_sigatm(self):
+        """Check that SIGATM has Cartesian standard deviations."""
+        sigxyz = [0.001, 0.002, 0.003]
+        cases = [
+            # C1: orthogonal cell, expect the fractional values times a, b and c
+            ((10, 20, 30, 90, 90, 90), [0.01, 0.04, 0.09]),
+            # C2: hexagonal cell, expect that the errors along a and b add in quadrature
+            ((4, 4, 6, 90, 90, 120), [0.006, 0.007, 0.018]),
+        ]
+        for cell, expected in cases:
+            with self.subTest(cell=cell):
+                stru = Structure(lattice=Lattice(*cell))
+                stru.add_new_atom("O", xyz=[0.1, 0.2, 0.3])
+                stru[0].sigxyz = numpy.array(sigxyz)
+                s = stru.write_structure(self.format)
+                line = [line for line in s.split("\n") if line.startswith("SIGATM")][0]
+                self.assertEqual([float(w) for w in line[30:54].split()], expected)
+                stru2 = Structure()
+                stru2.read_structure(s, self.format)
+                # SIGATM has 3 decimals
+                self.assertTrue(numpy.allclose(stru2[0].sigxyz, sigxyz, atol=2e-4, rtol=0))
+
     def test_rwStr_pdb_CdSe(self):
         """Check conversion to PDB file format."""
         stru = self.stru
