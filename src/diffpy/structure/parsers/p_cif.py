@@ -29,6 +29,7 @@ References: https://www.iucr.org/resources/cif
 import io
 import re
 import sys
+import warnings
 from contextlib import contextmanager
 
 import numpy
@@ -595,7 +596,10 @@ class P_cif(StructureParser):
         from diffpy.structure.spacegroups import (
             SpaceGroup,
             find_space_group,
+            get_origin_choice_2_hall_symbol,
+            get_origin_choice_2_space_group,
             get_space_group,
+            has_two_origin_choices,
             is_space_group_identifier,
         )
 
@@ -622,29 +626,58 @@ class P_cif(StructureParser):
             or block.get("_symmetry_space_group_name_H-M", "")
         )
         self.cif_sgname = sg_nameHall or sg_nameHM or None
+        # an origin choice qualifier counts only for a space group that
+        # has two origin choices
+        sg_nameHM_bare, origin_choice = _split_origin_choice(sg_nameHM)
+        if origin_choice:
+            has_origin_choice = is_space_group_identifier(sg_nameHM_bare) and has_two_origin_choices(
+                get_space_group(sg_nameHM_bare).number
+            )
+            if has_origin_choice:
+                sg_nameHM = sg_nameHM_bare
+            else:
+                origin_choice = None
         sgid = block.get("_space_group_IT_number", "") or block.get("_symmetry_Int_Tables_number", "") or sg_nameHM
         self.spacegroup = None
-        # try to reuse existing space group from symmetry operations
         if symop_list:
+            # the listed symmetry operations define the structure, try to
+            # reuse an existing space group that has the same operations
             try:
                 self.spacegroup = find_space_group(symop_list)
             except ValueError:
                 pass
-        # otherwise lookup the space group from its identifier
-        if self.spacegroup is None and sgid and is_space_group_identifier(sgid):
+            # otherwise define a new space group from the operations as
+            # listed, because they can refer to any origin or cell
+            if self.spacegroup is None:
+                new_short_name = "CIF " + (sg_nameHall or "data")
+                new_crystal_system = (
+                    block.get("_space_group_crystal_system") or block.get("_symmetry_cell_setting") or "TRICLINIC"
+                ).upper()
+                self.spacegroup = SpaceGroup(
+                    short_name=new_short_name,
+                    crystal_system=new_crystal_system,
+                    symop_list=symop_list,
+                )
+        # without symmetry operations lookup the space group from its
+        # identifier
+        elif sgid and is_space_group_identifier(sgid):
             self.spacegroup = get_space_group(sgid)
-        # define new spacegroup when symmetry operations were listed, but
-        # there is no match to an existing definition
-        if symop_list and self.spacegroup is None:
-            new_short_name = "CIF " + (sg_nameHall or "data")
-            new_crystal_system = (
-                block.get("_space_group_crystal_system") or block.get("_symmetry_cell_setting") or "TRICLINIC"
-            ).upper()
-            self.spacegroup = SpaceGroup(
-                short_name=new_short_name,
-                crystal_system=new_crystal_system,
-                symop_list=symop_list,
-            )
+            it_number = self.spacegroup.number
+            if has_two_origin_choices(it_number):
+                # the Hall symbol defines the origin, then the qualifier
+                # of the Hermann-Mauguin symbol
+                if _is_same_hall_symbol(sg_nameHall, get_origin_choice_2_hall_symbol(it_number)):
+                    origin_choice = 2
+                if origin_choice == 2:
+                    self.spacegroup = get_origin_choice_2_space_group(it_number)
+                elif origin_choice is None:
+                    wmsg = (
+                        f"The CIF file uses space group number {it_number}, which has two possible origins, "
+                        "but it does not say which origin it uses. Origin choice 1 was assumed. "
+                        "If the structure looks wrong, for example with atoms too close together, "
+                        "append ' :2' to the Hermann-Mauguin space group symbol in the CIF file and load it again."
+                    )
+                    warnings.warn(wmsg, UserWarning, stacklevel=2)
         if self.spacegroup is None:
             emsg = "CIF file has unknown space group identifier {!r}."
             raise StructureFormatError(emsg.format(sgid))
@@ -915,6 +948,29 @@ def _get_symop_translation(tpart, s):
             value /= float(denominator)
         translation += -value if sign == "-" else value
     return translation
+
+
+# origin choice qualifiers of Hermann-Mauguin symbols, ":1" and ":2" in
+# CIF files and "S" and "Z" in the ICSD
+_rx_origin_choice = re.compile(r"(.*\S)\s*(?::\s*([12])|([SZ]))", re.IGNORECASE)
+
+
+def _split_origin_choice(hm_name):
+    """Split a Hermann-Mauguin symbol to the bare symbol and its origin
+    choice, 1 or 2, or None if the symbol has no origin choice."""
+    mx = _rx_origin_choice.fullmatch(hm_name.strip())
+    if not mx:
+        return hm_name, None
+    hm_bare, number, letter = mx.groups()
+    origin_choice = int(number) if number else {"S": 1, "Z": 2}[letter.upper()]
+    return hm_bare, origin_choice
+
+
+def _is_same_hall_symbol(hall_name, other_hall_name):
+    """Return True if two Hall symbols are the same apart from spaces,
+    underscores used for spaces and the case of letters."""
+    normalized = [" ".join(name.replace("_", " ").split()).lower() for name in (hall_name, other_hall_name)]
+    return normalized[0] == normalized[1]
 
 
 @deprecated(getSymOp_deprecation_msg)

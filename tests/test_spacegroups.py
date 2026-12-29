@@ -16,6 +16,8 @@
 
 import unittest
 
+import numpy
+
 from diffpy.structure.spacegroups import (
     FindSpaceGroup,
     GetSpaceGroup,
@@ -23,7 +25,10 @@ from diffpy.structure.spacegroups import (
     _hash_symop_list,
     _hashSymOpList,
     find_space_group,
+    get_origin_choice_2_hall_symbol,
+    get_origin_choice_2_space_group,
     get_space_group,
+    has_two_origin_choices,
 )
 
 # ----------------------------------------------------------------------------
@@ -92,6 +97,54 @@ class TestRoutines(unittest.TestCase):
         self.assertIs(sg125, get_space_group("P 4/N B M"))
         # upper case pdb_name
         self.assertIs(sg125, get_space_group("P 4/N 2/B 2/M"))
+        return
+
+    def test_has_two_origin_choices(self):
+        "check has_two_origin_choices function"
+        two_origin_numbers = [number for number in range(1, 231) if has_two_origin_choices(number)]
+        expected_numbers = [48, 50, 59, 68, 70, 85, 86, 88, 125, 126, 129, 130]
+        expected_numbers += [133, 134, 137, 138, 141, 142, 201, 203, 222, 224, 227, 228]
+        self.assertEqual(expected_numbers, two_origin_numbers)
+        return
+
+    def test_get_origin_choice_2_hall_symbol(self):
+        "check get_origin_choice_2_hall_symbol function"
+        self.assertEqual("-F 4vw 2vw 3", get_origin_choice_2_hall_symbol(227))
+        self.assertEqual("-P 2ab 2a", get_origin_choice_2_hall_symbol(59))
+        # space group with one origin choice
+        self.assertRaises(ValueError, get_origin_choice_2_hall_symbol, 225)
+        return
+
+    def test_get_origin_choice_2_space_group(self):
+        "check get_origin_choice_2_space_group function"
+        fd3m_origin_2 = get_origin_choice_2_space_group(227)
+        self.assertEqual(227, fd3m_origin_2.number)
+        self.assertEqual("Fd-3m:2", fd3m_origin_2.short_name)
+        self.assertEqual(192, len(fd3m_origin_2.symop_list))
+
+        # the origin of origin choice 2 is a center of inversion, which
+        # origin choice 1 has at 1/8, 1/8, 1/8
+        def has_inversion_at_origin(spacegroup):
+            return any(
+                numpy.allclose(op.R, -numpy.identity(3)) and numpy.allclose(op.t, 0)
+                for op in spacegroup.iter_symops()
+            )
+
+        for number in range(1, 231):
+            if not has_two_origin_choices(number):
+                continue
+            with self.subTest(number=number):
+                origin_choice_1 = get_space_group(number)
+                origin_choice_2 = get_origin_choice_2_space_group(number)
+                self.assertFalse(has_inversion_at_origin(origin_choice_1))
+                self.assertTrue(has_inversion_at_origin(origin_choice_2))
+                self.assertEqual(
+                    len(origin_choice_1.symop_list), len({str(op) for op in origin_choice_2.symop_list})
+                )
+        # get_space_group still returns origin choice 1
+        self.assertEqual("Fd-3m", get_space_group(227).short_name)
+        # space group with one origin choice
+        self.assertRaises(ValueError, get_origin_choice_2_space_group, 225)
         return
 
     def test_FindSpaceGroup(self):

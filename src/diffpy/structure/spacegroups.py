@@ -23,6 +23,8 @@ SpaceGroupList : list
 import copy
 from itertools import zip_longest
 
+import numpy
+
 from diffpy.structure.mmlibspacegroups import (
     mmLibSpaceGroupList,
     sg1,
@@ -725,6 +727,126 @@ def get_space_group(sgid):
         return _sg_lookup_table[sgkey]
     # nothing worked, sgid is unknown identifier
     raise ValueError(emsg)
+
+
+# The space groups that International Tables list with two origin
+# choices.  The tables above hold origin choice 1.  Each value gives the
+# position of the origin choice 2 origin in origin choice 1 coordinates
+# and the Hall symbol of origin choice 2.
+_origin_choice_2_table = {
+    48: ((1 / 4, 1 / 4, 1 / 4), "-P 2ab 2bc"),
+    50: ((1 / 4, 1 / 4, 0), "-P 2ab 2b"),
+    59: ((1 / 4, 1 / 4, 0), "-P 2ab 2a"),
+    68: ((0, 1 / 4, 1 / 4), "-C 2a 2ac"),
+    70: ((1 / 8, 1 / 8, 1 / 8), "-F 2uv 2vw"),
+    85: ((1 / 4, 3 / 4, 0), "-P 4a"),
+    86: ((1 / 4, 1 / 4, 1 / 4), "-P 4bc"),
+    88: ((0, 1 / 4, 1 / 8), "-I 4ad"),
+    125: ((1 / 4, 1 / 4, 0), "-P 4a 2b"),
+    126: ((1 / 4, 1 / 4, 1 / 4), "-P 4a 2bc"),
+    129: ((1 / 4, 3 / 4, 0), "-P 4a 2a"),
+    130: ((1 / 4, 3 / 4, 0), "-P 4a 2ac"),
+    133: ((1 / 4, 3 / 4, 1 / 4), "-P 4ac 2b"),
+    134: ((1 / 4, 3 / 4, 1 / 4), "-P 4ac 2bc"),
+    137: ((1 / 4, 3 / 4, 1 / 4), "-P 4ac 2a"),
+    138: ((1 / 4, 3 / 4, 1 / 4), "-P 4ac 2ac"),
+    141: ((0, 3 / 4, 1 / 8), "-I 4bd 2"),
+    142: ((0, 3 / 4, 1 / 8), "-I 4bd 2c"),
+    201: ((1 / 4, 1 / 4, 1 / 4), "-P 2ab 2bc 3"),
+    203: ((1 / 8, 1 / 8, 1 / 8), "-F 2uv 2vw 3"),
+    222: ((1 / 4, 1 / 4, 1 / 4), "-P 4a 2bc 3"),
+    224: ((1 / 4, 1 / 4, 1 / 4), "-P 4bc 2bc 3"),
+    227: ((1 / 8, 1 / 8, 1 / 8), "-F 4vw 2vw 3"),
+    228: ((3 / 8, 3 / 8, 3 / 8), "-F 4ud 2vw 3"),
+}
+_origin_choice_2_space_groups = {}
+
+
+def has_two_origin_choices(number):
+    """Check if a space group has two origin choices in International
+    Tables.
+
+    Parameters
+    ----------
+    number : int
+        The space group number from International Tables.
+
+    Returns
+    -------
+    bool
+        The flag that is ``True`` for the 24 space groups with two
+        origin choices.
+    """
+    has_two_origins = number in _origin_choice_2_table
+    return has_two_origins
+
+
+def get_origin_choice_2_hall_symbol(number):
+    """Return the Hall symbol of origin choice 2.
+
+    Parameters
+    ----------
+    number : int
+        The number of a space group that has two origin choices.
+
+    Returns
+    -------
+    str
+        The Hall symbol of the space group in origin choice 2.
+
+    Raises
+    ------
+    ValueError
+        When the space group does not have two origin choices.
+    """
+    _check_two_origin_choices(number)
+    hall_symbol = _origin_choice_2_table[number][1]
+    return hall_symbol
+
+
+def get_origin_choice_2_space_group(number):
+    """Return the SpaceGroup instance for origin choice 2.
+
+    The origin of origin choice 2 is at a center of inversion.
+    `get_space_group` returns these space groups in origin choice 1.
+
+    Parameters
+    ----------
+    number : int
+        The number of a space group that has two origin choices.
+
+    Returns
+    -------
+    SpaceGroup
+        The SpaceGroup object with the symmetry operations of origin
+        choice 2.  Its `short_name` ends with ":2".
+
+    Raises
+    ------
+    ValueError
+        When the space group does not have two origin choices.
+    """
+    _check_two_origin_choices(number)
+    if number not in _origin_choice_2_space_groups:
+        origin = numpy.array(_origin_choice_2_table[number][0])
+        identity = numpy.identity(3)
+        origin_choice_1 = get_space_group(number)
+        origin_choice_2 = copy.copy(origin_choice_1)
+        origin_choice_2.short_name = origin_choice_1.short_name + ":2"
+        origin_choice_2.symop_list = [
+            SymOp(op.R, (op.t + numpy.dot(op.R - identity, origin)) % 1.0) for op in origin_choice_1.iter_symops()
+        ]
+        _origin_choice_2_space_groups[number] = origin_choice_2
+    return _origin_choice_2_space_groups[number]
+
+
+def _check_two_origin_choices(number):
+    if not has_two_origin_choices(number):
+        emsg = (
+            f"Space group {number!r} does not have two origin choices. "
+            "Please use get_space_group for this space group."
+        )
+        raise ValueError(emsg)
 
 
 @deprecated(IsSpaceGroupIdentifier_deprecation_msg)
